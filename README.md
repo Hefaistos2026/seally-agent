@@ -4,6 +4,9 @@
 
 Seally is the agent of [seal.army](https://seal.army), a privacy platform on Solana built on Helius Privacy Rings. Live at **[seal.army/seally](https://seal.army/seally)**.
 
+<p align="center"><img src="assets/seally-soldier.png" width="220" alt="Seally Soldier"> <img src="assets/seally-ops.png" width="220" alt="Seally Ops"></p>
+<p align="center"><b>Seally Soldier</b> (public) &nbsp;·&nbsp; <b>Seally Ops</b> (private)</p>
+
 It has two personas:
 
 - **Seally Soldier** (public mode) reads the *public* bag of the wallet you signed in with: holdings in USD, 24h change, liquidity and realized/unrealized P&L from the **CoinGecko API**. It explains risk and concentration in plain words and answers how-to questions about seal.army.
