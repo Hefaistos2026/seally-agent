@@ -81,11 +81,22 @@ No secrets are in this repository: keys come from `.env` (see [`env.example`](en
 
 ## Screenshots
 
+The live app, public mode:
+
 ![Seally Soldier](screenshots/1-soldier.png)
 
 ![A help answer](screenshots/2-help-answer.png)
 
-![Seally Ops: private bag + a private swap card (demo page)](screenshots/3-demo-private-swap-card.png)
+Private mode on the demo page (sample private bag, mock backend). Every action is a card; nothing runs until the user approves it in their wallet:
+
+| | |
+|---|---|
+| ![Private bag + private swap card](screenshots/3-demo-private-swap-card.png) | ![Private send card](screenshots/4-private-send-card.png) |
+| ![Sealed auction bid card](screenshots/5-auction-bid-card.png) | ![Ops buy card, real CoinGecko data](screenshots/7-ops-buy-card.png) |
+
+A prompt injection hidden in an auction title is refused and flagged:
+
+![Prompt injection refused](screenshots/6-prompt-injection-refused.png)
 
 ## License
 
