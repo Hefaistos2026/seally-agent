@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seally demo</title>
+<style>
+  :root { --bg:#070707; --bg2:#0f0f0d; --line:#24241f; --ink:#e6e0cd; --mute:#8c8878; --khaki:#5c5a3e; --orange:#d9823b; --ok:#9fc28a; --red:#c8553d }
+  * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,sans-serif }
+  main { max-width:720px; margin:0 auto; padding:20px 16px 40px }
+  h1 { margin:0 0 4px; font-size:26px } .sub { color:var(--mute); margin:0 0 16px; font-size:13px }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px }
+  button, select, input { font:inherit; color:var(--ink); background:var(--bg2); border:1px solid var(--line); border-radius:8px; padding:8px 12px }
+  button { cursor:pointer } button.go { background:var(--orange); color:#120c05; border:0; font-weight:700 }
+  #log { border:1px solid var(--line); border-radius:12px; padding:12px; min-height:280px; background:var(--bg2) }
+  .m { margin:8px 0; white-space:pre-wrap } .u { color:var(--mute) } .u::before { content:"you › " } .a::before { content:"seally › "; color:var(--orange) }
+  .card { border:1px solid var(--khaki); border-radius:10px; padding:10px; margin:8px 0; font-size:13px }
+  .card b { color:var(--ok) } .card .n { color:var(--mute) }
+  form { display:flex; gap:8px; margin-top:10px } form input { flex:1 }
+  .bag { font-size:13px; color:var(--mute); margin:0 0 12px } .err { color:var(--red) }
+  .foot { color:var(--mute); font-size:12px; margin-top:16px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Seally</h1>
+  <p class="sub">The AI proposes, you sign. Demo of the seal.army agent: real CoinGecko data, mock seal.army backend, action cards are shown but never executed here.</p>
+  <div class="bar">
+    <button id="conn">connect wallet</button>
+    <select id="mode"><option value="public">Seally Soldier (public bag)</option><option value="private">Seally Ops (sample private bag)</option></select>
+    <span id="who" class="sub"></span>
+  </div>
+  <p class="bag" id="bag"></p>
+  <div id="log"></div>
+  <form id="f"><input id="q" placeholder="ask Seally… e.g. how risky is my bag? / swap 0.5 SOL to USDC privately" autocomplete="off"><button class="go">send</button></form>
+  <p class="foot">Data provided by <a href="https://www.coingecko.com/en/api" style="color:var(--ink)">CoinGecko</a>. Risk notes are Seally's own estimates.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id), msgs = [];
+let token = "", addr = "";
+// what the wallet's private mode would send after unlocking: symbols, amounts, USD. A fixed sample here.
+const SAMPLE_PRIVATE = { holdings: [
+  { mint: "So11111111111111111111111111111111111111112", where: "private", symbol: "SOL", amount: 3.2, usd: 189 },
+  { mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", where: "private", symbol: "USDC", amount: 120, usd: 120 } ] };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const add = (cls, html) => { const d = document.createElement("div"); d.className = "m " + cls; d.innerHTML = html; $("log").append(d); d.scrollIntoView({ block: "end" }) };
+const describe = a => ({ deposit: `deposit <b>${a.amountSol} SOL</b> into the private balance`, withdraw: `withdraw <b>${a.amountSol ?? "everything"}</b> to your wallet`,
+  private_send: `send <b>${a.amount} ${esc(a.asset)}</b> privately to <b>${esc(a.to)}</b>`, private_swap: `private swap: ${a.side} ${esc(a.token)}, <b>${a.amount}</b>`,
+  ops_buy: `Ops buy <b>${a.amountSol} SOL</b> of ${esc(a.symbol)} <span class="n">${esc(a.mint)}</span>`, ops_sell: `Ops sell <b>${a.percent}%</b> of ${esc(a.symbol)}`,
+  ops_to_private: `move ${esc(a.symbol)} from Ops to private`, ring_register: `register <b>${esc(a.name)}.ring</b>`, auction_bid: `bid <b>${a.amountSol} SOL</b> on “${esc(a.title)}”`,
+  claim_fees: "claim the fees of your fee NFTs" })[a.kind] || esc(a.kind);
+
+$("conn").onclick = async () => {
+  const w = window.solflare?.isSolflare ? window.solflare : window.phantom?.solana || window.solana;
+  if (!w) return add("err", "No Solana wallet found in this browser.");
+  try {
+    await w.connect(); addr = w.publicKey.toString();
+    const n = await (await fetch(`/api/nonce?addr=${addr}`)).json();
+    const s = await w.signMessage(new TextEncoder().encode(n.message), "utf8"), sig = s.signature || s;
+    const r = await (await fetch("/api/login", { method: "POST", body: JSON.stringify({ nonce: n.nonce, signature: btoa(String.fromCharCode(...sig)) }) })).json();
+    if (!r.token) throw new Error(r.error); token = r.token; $("who").textContent = addr.slice(0, 4) + "…" + addr.slice(-4);
+    const b = await (await fetch("/api/bag", { headers: { "x-seally": token } })).json();
+    $("bag").textContent = (b.holdings || []).slice(0, 6).map(h => `${h.symbol || h.mint.slice(0, 4)} ${h.usd != null ? "$" + h.usd.toFixed(2) : ""}`).join(" · ") + `  (${b.source})`;
+  } catch (e) { add("err", esc(e.message || e)) }
+};
+$("f").onsubmit = async e => {
+  e.preventDefault(); const q = $("q").value.trim(); if (!q) return; $("q").value = "";
+  msgs.push({ role: "user", content: q }); add("u", esc(q));
+  const mode = $("mode").value;
+  try {
+    const r = await (await fetch("/api/chat", { method: "POST", headers: { "x-seally": token }, body: JSON.stringify({ mode, messages: msgs, bag: mode === "private" ? SAMPLE_PRIVATE : undefined }) })).json();
+    if (r.error) return add("err", esc(r.error));
+    msgs.push({ role: "assistant", content: r.reply }); add("a", esc(r.reply));
+    for (const a of r.actions || []) { add("card", `[card] ${describe(a)}<br><span class="n">In the live app your wallet builds and shows this transaction; nothing happens until you approve it.</span>`); msgs.push({ role: "assistant", content: `[card] ${a.kind}` }) }
+  } catch (e) { add("err", esc(e.message || e)) }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "seally-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Seally: an AI agent for private DeFi on Solana. The AI proposes, you sign.",
+  "scripts": { "start": "node --env-file=.env server.mjs", "check": "node scripts/check.mjs" },
+  "dependencies": { "@anthropic-ai/sdk": "1.10.0" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
