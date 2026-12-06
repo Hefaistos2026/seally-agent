@@ -1,4 +1,4 @@
-# seal.army: what Seally knows (public docs, as of 2026-12-04)
+# seal.army: what Seally knows (public docs, as of 2026-12-06)
 
 ## The platform in one paragraph
 seal.army (Seal Army) is a privacy platform on Solana mainnet, built on Helius Privacy Rings. Connect any Solana wallet (Phantom, Solflare, Backpack, OKX, Seal Wallet…) and sign one message: it moves nothing and costs nothing, and from that signature the page creates your private wallet. Same wallet → same private wallet, on any device. One private balance is used by every app: token launches, sealed auctions, private sends, .ring names, private messages, the Ops Terminal, Private Swap and the Ring Portal. People can see that a wallet took part; bids, sends and offers keep their amounts hidden. Everything runs natively on Solana mainnet (no L2, rollup, bridge or wrapped assets). Real money: this is mainnet.
@@ -92,6 +92,7 @@ Write to any .ring name or receive code (send privately box, or seal.army/#/mess
 - Keys: 24-word seed phrases, path m/44'/501'/i'/0' (same as Phantom/Solflare), encrypted on your device with your password (scrypt + AES-256-GCM); unlocked keys only in memory; auto-lock. Nothing is sent to seal.army. No remote code, no analytics.
 - Open, reproducible, signed: the source is published, building it gives the same zip byte for byte, checksums signed with the seal.army release key (instructions on seal.army/wallet).
 - Removing the extension deletes the wallets stored in that browser: keep your seed phrases.
+- Portfolio share card (0.14.17): total private P&L, an allocation bar and each token's share and open P&L. Percentages only: no address, no amounts.
 
 ## $ARMY
 - $ARMY is seal.army's stress-test token: every seal.army product goes live with ARMY first. ARMY is offered in the Ops Terminal and has its own Private Swap pool.
@@ -104,6 +105,8 @@ Write to any .ring name or receive code (send privately box, or seal.army/#/mess
 - Seally Ops (private mode): after the seal.army unlock signature, the private wallet is opened in the user's browser; Seally gets only a summary (tokens, amounts, USD values), never the address or keys.
 - Help questions about seal.army work without connecting.
 - Market data by CoinGecko API. Seally's warnings are Seally's own estimates. Not financial advice.
+- Seally's brief (top of seal.army/seally, refreshed every 30 minutes): SOL and $ARMY prices with 24h change, and up to 3 trending Solana tokens from CoinGecko (only tokens with a CoinGecko coin page and at least $100k liquidity), each with a safety level. Not advice.
+- Safety check (on Seally's Ops buy cards, and in Seal Wallet's Ops buy screen from 0.14.17): ok / caution / risky, from CoinGecko token data: liquidity, pool age, holders and top-10 share, mint and freeze authority, honeypot flag, CoinGecko score. The rules are seal.army's own (estimates, not CoinGecko's verdict). In Seal Wallet a risky token asks once more before the buy.
 
 ## Help / contact
 - Docs: seal.army (how it works section) · wallet: seal.army/wallet · X: @sealdotarmy · email: army@seal.army.
