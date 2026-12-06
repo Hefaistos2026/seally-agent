@@ -1,6 +1,6 @@
 // Runs one tool call. Lookups return data; propose_* calls are checked here (mode, limits, names, pools, mints) and,
 // if they pass, become an action card. A refused call returns the reason to the model, which tells the user.
-import { findToken } from "./coingecko.js";
+import { findToken, safetyOf } from "./coingecko.js";
 
 const isMint = m => typeof m === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m);
 
@@ -57,7 +57,13 @@ export async function runTool(name, input, ctx, state) {
       if (!isMint(input?.mint)) return "Refused: give the token's mint address (use find_token).";
       if (!state.okMints.has(input.mint)) return "Refused: only tokens found with find_token in this answer (or already in the user's bag) can be bought. Search first and show the user the mint.";
       if (!(sol >= 0.001 && sol <= 2)) return "Refused: an Ops buy is between 0.001 and 2 SOL (the per-buy limit).";
-      A.push({ kind: "ops_buy", mint: input.mint, amountSol: sol, symbol: String(input?.symbol || "").slice(0, 16) }); return "Card shown. The exact quote (minimum received, route, fees) appears on the card for a final confirm.";
+    {
+      // the safety badge the card shows (CoinGecko facts, seal.army's rules), told to the model so it can explain it
+      const saf = await safetyOf(input.mint).catch(() => null);
+      A.push({ kind: "ops_buy", mint: input.mint, amountSol: sol, symbol: String(input?.symbol || "").slice(0, 16), ...(saf ? { safety: { level: saf.level, flags: saf.flags } } : {}) });
+      return "Card shown. The exact quote (minimum received, route, fees) appears on the card for a final confirm."
+        + (saf ? ` Safety badge on the card: ${saf.level.toUpperCase()}${saf.flags.length ? " (" + saf.flags.map(f => f.text).join("; ") + ")" : ""}. Mention it briefly; these flags are Seally's own estimates from CoinGecko data.` : "");
+    }
     case "propose_ops_sell": {
       const pct = Number(input?.percent);
       if (!isMint(input?.mint)) return "Refused: give the token's mint address.";

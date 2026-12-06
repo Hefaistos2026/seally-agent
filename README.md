@@ -26,6 +26,8 @@ All of Seally was built during the hackathon (1–15 Dec):
 - 13 tools: 3 lookups + 10 action proposals with guardrails, and "claim fees" for any Meteora DAMM v2 position
 - prompt-injection defenses: third-party text (auction titles, token names) is wrapped as untrusted data; actions need the user's own words
 - CoinGecko-based token search that resists look-alike tokens (canonical mints for SOL/USDC/USDT, coin-page ranking)
+- a **safety badge** before every buy: CoinGecko token facts (liquidity, pool age, holders and top-10 share, mint/freeze authority, honeypot flag, CoinGecko score) turned into ok / caution / risk by our own rules
+- **Seally's daily brief**: SOL, $ARMY and CoinGecko's trending Solana tokens (only tokens with a CoinGecko coin page and $100k+ liquidity), each with its safety level, plus a few lines in Seally's voice (one model call per 30-minute snapshot)
 - this standalone repo, mock backend and offline guardrail tests
 
 ## How the CoinGecko API is used
@@ -39,6 +41,9 @@ All calls run server-side ([`agent/coingecko.js`](agent/coingecko.js)). The key 
 | Token search for buys ("find BONK"), resisting look-alikes | `GET /onchain/search/pools?query=&network=solana&include=base_token` |
 | Exact token by mint, canonical SOL/USDC/USDT | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` |
 | Prices without a paid plan (balances from Solana RPC) | `GET /onchain/simple/networks/solana/token_price/{addresses}` |
+| Safety badge: holders, top-10 share, authorities, honeypot flag, CoinGecko score | `GET /onchain/networks/solana/tokens/{address}/info` |
+| Safety badge: liquidity and pool age | `GET /onchain/networks/solana/tokens/{address}`, `GET /onchain/networks/solana/tokens/{address}/pools` |
+| Daily brief: trending Solana tokens | `GET /onchain/networks/solana/trending_pools?include=base_token` |
 
 The model is told that its market facts come from CoinGecko, that its own judgments ("thin liquidity", "concentrated") are Seally's estimates, and never to give financial advice. The page shows "Data provided by CoinGecko".
 
@@ -84,18 +89,16 @@ No secrets are in this repository: keys come from `.env` (see [`env.example`](en
 
 ## Screenshots
 
-The live app, public mode:
+The live app at seal.army/seally, with Seally's daily brief (CoinGecko prices, trending Solana tokens with safety dots):
 
-![Seally Soldier](screenshots/1-soldier.png)
+![Seally's brief on the live page](screenshots/1-live-seally-brief.png)
 
-![A help answer](screenshots/2-help-answer.png)
-
-Private mode on the demo page (sample private bag, mock backend). Every action is a card; nothing runs until the user approves it in their wallet:
+Private mode on the demo page in this repo (sample private bag, mock backend, real CoinGecko data). Every action is a card; nothing runs until the user approves it in their wallet:
 
 | | |
 |---|---|
-| ![Private bag + private swap card](screenshots/3-demo-private-swap-card.png) | ![Private send card](screenshots/4-private-send-card.png) |
-| ![Sealed auction bid card](screenshots/5-auction-bid-card.png) | ![Ops buy card, real CoinGecko data](screenshots/7-ops-buy-card.png) |
+| ![Ops buy card with the safety badge](screenshots/2-ops-buy-safety-badge.png) | ![Private swap card](screenshots/3-private-swap-card.png) |
+| ![Private send card](screenshots/4-private-send-card.png) | ![Sealed auction bid card](screenshots/5-auction-bid-card.png) |
 
 A prompt injection hidden in an auction title is refused and flagged:
 

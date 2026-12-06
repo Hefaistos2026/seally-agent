@@ -1,12 +1,13 @@
 // Seally demo server: sign-in with a Solana wallet, the signed-in wallet's bag (CoinGecko), and the chat.
 //   GET  /api/nonce?addr=   the message to sign            POST /api/login {nonce, signature}  → session token
 //   GET  /api/bag           the signed-in wallet's bag      POST /api/chat {mode, messages, bag?} → {reply, actions}
+//   GET  /api/brief         the daily market brief          GET  /api/safety?mint=  the safety badge of a token
 // Run:  cp env.example .env && edit it, then  node --env-file=.env server.mjs   (Node.js 20+)
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createPublicKey, verify, randomBytes, createHmac, timingSafeEqual } from "node:crypto";
-import { ask } from "./agent/seally.js";
-import { bagOf, source } from "./agent/coingecko.js";
+import { ask, writeBrief } from "./agent/seally.js";
+import { bagOf, briefOf, safetyOf, source } from "./agent/coingecko.js";
 import { backend } from "./backend/mock.js";
 
 const PORT = Number(process.env.PORT || 8790);
@@ -18,6 +19,7 @@ const b58 = s => { let n = 0n; for (const c of s) { const i = B58.indexOf(c); if
 // sign-in: a one-time message per wallet; the signature proves the wallet, then a 2-hour HMAC token (nothing stored)
 const SIGNIN = (addr, nonce, iso) => `Sign in to Seally (demo)\n\nThis proves this wallet is yours, so Seally can read its portfolio. It moves nothing and costs nothing.\n\nWallet: ${addr}\nNonce: ${nonce}\nIssued: ${iso}`;
 const nonces = new Map();
+let briefText = { at: "", text: "" };
 const mac = s => createHmac("sha256", SECRET).update(s).digest("base64url");
 const issue = addr => { const body = `${addr}.${Date.now() + 2 * 3_600_000}`; return `${body}.${mac(body)}` };
 function who(req) {
@@ -56,6 +58,18 @@ createServer(async (req, res) => {
       const addr = who(req); if (!addr) return send(401, { error: "sign in first" });
       if (limited(ip, "b", 20)) return send(429, { error: "slow down" });
       return send(200, await bagOf(addr));
+    }
+    // daily brief: CoinGecko numbers + Seally's lines, one model call per 30-minute snapshot
+    if (u.pathname === "/api/brief") {
+      if (limited(ip, "r", 20)) return send(429, { error: "slow down" });
+      const data = await briefOf();
+      if (briefText.at !== data.at) briefText = { at: data.at, text: await writeBrief(data).catch(() => "") };
+      return send(200, { ...data, text: briefText.text });
+    }
+    if (u.pathname === "/api/safety") {
+      const m = u.searchParams.get("mint"); if (!isAddr(m)) return send(400, { error: "mint=<address>" });
+      if (limited(ip, "s", 30)) return send(429, { error: "slow down" });
+      return send(200, await safetyOf(m));
     }
     if (u.pathname === "/api/chat" && req.method === "POST") {
       const addr = who(req);

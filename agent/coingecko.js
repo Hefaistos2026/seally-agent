@@ -96,3 +96,49 @@ async function search(q) {
   return [...by.values()].sort((x, y) => (rank(y) - rank(x)) || (y.liquidityUsd - x.liquidityUsd)).slice(0, 5);
 }
 export function findToken(q) { q = String(q || "").trim().slice(0, 50); return q ? cached("s" + q.toLowerCase(), 300_000, () => search(q)) : Promise.resolve([]) }
+
+// Safety badge before a buy: CoinGecko token facts + the token's own pools, turned into flags by seal.army's rules
+// (our estimates, not CoinGecko's verdict). level: ok | caution | risk.
+async function safety(mint) {
+  // liquidity = the token's own reserve across its pools (the same number the price and search answers carry)
+    const [info, pools, tok] = await Promise.all([cg(`/networks/solana/tokens/${mint}/info`), cg(`/networks/solana/tokens/${mint}/pools?page=1`).catch(() => null), cg(`/networks/solana/tokens/${mint}`).catch(() => null)]);
+  const a = info.data?.attributes || {}, h = a.holders || {}, own = (pools?.data || []).filter(p => p.relationships?.base_token?.data?.id === `solana_${mint}`);
+  const liq = Number(tok?.data?.attributes?.total_reserve_in_usd) || 0, born = own.map(p => Date.parse(p.attributes?.pool_created_at)).filter(Number.isFinite);
+  const ageDays = born.length ? Math.floor((Date.now() - Math.min(...born)) / 86_400_000) : null;
+  const set = v => (v == null || v === "no" ? false : v === "yes" ? true : typeof v === "string" && v.length > 20 ? true : null);
+  const f = { symbol: String(a.symbol || "").slice(0, 16), score: num(a.gt_score), listedOnCoinGecko: !!a.coingecko_coin_id, holders: num(h.count), top10: num(h.distribution_percentage?.top_10),
+    mintAuthority: set(a.mint_authority), freezeAuthority: set(a.freeze_authority), honeypot: a.is_honeypot === "yes" ? true : a.is_honeypot === "no" ? false : null, liquidityUsd: Math.round(liq), poolAgeDays: ageDays };
+  const flags = [], add = (level, text) => flags.push({ level, text });
+  if (a.coingecko_coin_id === "wrapped-solana") add("info", "SOL: Solana's own token");
+  else if (a.coingecko_coin_id === "usd-coin" || a.coingecko_coin_id === "tether") add("info", "regulated stablecoin: the issuer can freeze and mint");
+  else {
+    if (f.honeypot) add("risk", "flagged as a honeypot: you may not be able to sell");
+    if (f.freezeAuthority) add("risk", "freeze authority is set: your tokens can be frozen");
+    if (f.mintAuthority) add("caution", "mint authority is set: more supply can be created");
+    if (liq < 5_000) add("risk", `very thin liquidity ($${Math.round(liq).toLocaleString("en")})`); else if (liq < 50_000) add("caution", `thin liquidity ($${Math.round(liq).toLocaleString("en")})`);
+    if (ageDays != null && ageDays < 3) add("caution", ageDays === 0 ? "pool created today" : `pool only ${ageDays} day${ageDays > 1 ? "s" : ""} old`);
+    if (f.top10 != null && f.top10 > 50 && !(f.holders > 100_000)) add("caution", `top 10 holders own ${Math.round(f.top10)}%`);
+    if (f.holders != null && f.holders < 200) add("caution", `only ${f.holders} holders`);
+    if (f.score != null && f.score < 30) add("caution", `low CoinGecko score (${Math.round(f.score)}/100)`);
+  }
+  const level = flags.some(x => x.level === "risk") ? "risk" : flags.some(x => x.level === "caution") ? "caution" : "ok";
+  return { mint, level, flags, facts: f };
+}
+export const safetyOf = mint => cached("k" + mint, 600_000, () => safety(mint));
+
+// The daily brief's numbers: SOL, $ARMY and CoinGecko's trending Solana pools, keeping only tokens with a CoinGecko coin
+// page and $100k+ liquidity (no fresh rugs or junk names), each with its safety level
+const ARMY = "ARMYxiiNbzToMCrhH6dNE5rb5oq2v8iGZUx6uHfcopQh";
+async function brief() {
+  const [mk, tr] = await Promise.all([prices([WSOL, ARMY]), cg(`/networks/solana/trending_pools?include=base_token&duration=24h`).catch(() => null)]);
+  const inc = new Map((tr?.included || []).map(t => [t.id, t.attributes || {}])), seen = new Set(), trending = [];
+  for (const p of tr?.data || []) {
+    const a = p.attributes || {}, id = p.relationships?.base_token?.data?.id || "", t = inc.get(id) || {}, m = String(id).replace(/^solana_/, "");
+    if (!t.coingecko_coin_id || seen.has(m) || m === WSOL || (Number(a.reserve_in_usd) || 0) < 100_000) continue;
+    seen.add(m); trending.push({ mint: m, symbol: String(t.symbol || "").slice(0, 12), change24h: num(a.price_change_percentage?.h24), liquidity: Math.round(Number(a.reserve_in_usd) || 0) });
+    if (trending.length >= 3) break;
+  }
+  await Promise.all(trending.map(async x => { x.safety = (await safetyOf(x.mint).catch(() => null))?.level || null }));
+  return { at: new Date().toISOString(), sol: mk[WSOL] || null, army: mk[ARMY] || null, trending };
+}
+export const briefOf = () => cached("brief", 1_800_000, brief);
