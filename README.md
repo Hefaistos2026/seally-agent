@@ -85,6 +85,8 @@ No secrets are in this repository: keys come from `.env` (see [`env.example`](en
 
 ![A help answer](screenshots/2-help-answer.png)
 
+![Seally Ops: private bag + a private swap card (demo page)](screenshots/3-demo-private-swap-card.png)
+
 ## License
 
 MIT

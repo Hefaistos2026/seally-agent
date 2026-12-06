@@ -45,7 +45,7 @@ const SAMPLE_PRIVATE = { holdings: [
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const add = (cls, html) => { const d = document.createElement("div"); d.className = "m " + cls; d.innerHTML = html; $("log").append(d); d.scrollIntoView({ block: "end" }) };
 const describe = a => ({ deposit: `deposit <b>${a.amountSol} SOL</b> into the private balance`, withdraw: `withdraw <b>${a.amountSol ?? "everything"}</b> to your wallet`,
-  private_send: `send <b>${a.amount} ${esc(a.asset)}</b> privately to <b>${esc(a.to)}</b>`, private_swap: `private swap: ${a.side} ${esc(a.token)}, <b>${a.amount}</b>`,
+  private_send: `send <b>${a.amount} ${esc(a.asset)}</b> privately to <b>${esc(a.to)}</b>`, private_swap: a.side === "buy" ? `private swap: pay <b>${a.amount} SOL</b>, get ${esc(a.token)}` : `private swap: pay <b>${a.amount} ${esc(a.token)}</b>, get SOL`,
   ops_buy: `Ops buy <b>${a.amountSol} SOL</b> of ${esc(a.symbol)} <span class="n">${esc(a.mint)}</span>`, ops_sell: `Ops sell <b>${a.percent}%</b> of ${esc(a.symbol)}`,
   ops_to_private: `move ${esc(a.symbol)} from Ops to private`, ring_register: `register <b>${esc(a.name)}.ring</b>`, auction_bid: `bid <b>${a.amountSol} SOL</b> on “${esc(a.title)}”`,
   claim_fees: "claim the fees of your fee NFTs" })[a.kind] || esc(a.kind);
@@ -60,7 +60,7 @@ $("conn").onclick = async () => {
     const r = await (await fetch("/api/login", { method: "POST", body: JSON.stringify({ nonce: n.nonce, signature: btoa(String.fromCharCode(...sig)) }) })).json();
     if (!r.token) throw new Error(r.error); token = r.token; $("who").textContent = addr.slice(0, 4) + "…" + addr.slice(-4);
     const b = await (await fetch("/api/bag", { headers: { "x-seally": token } })).json();
-    $("bag").textContent = (b.holdings || []).slice(0, 6).map(h => `${h.symbol || h.mint.slice(0, 4)} ${h.usd != null ? "$" + h.usd.toFixed(2) : ""}`).join(" · ") + `  (${b.source})`;
+    $("bag").textContent = ((b.holdings || []).length ? "" : "public bag: empty ") + (b.holdings || []).slice(0, 6).map(h => `${h.symbol || h.mint.slice(0, 4)} ${h.usd != null ? "$" + h.usd.toFixed(2) : ""}`).join(" · ") + `  (${b.source})`;
   } catch (e) { add("err", esc(e.message || e)) }
 };
 $("f").onsubmit = async e => {
