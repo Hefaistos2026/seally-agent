@@ -4,6 +4,8 @@
 
 Seally is the agent of [seal.army](https://seal.army), a privacy platform on Solana built on Helius Privacy Rings. Live at **[seal.army/seally](https://seal.army/seally)**.
 
+**Demo video (91 s):** [watch on X](https://x.com/sealdotarmy/status/2129550967406465364)
+
 <p align="center"><img src="assets/seally-soldier.png" width="220" alt="Seally Soldier"> <img src="assets/seally-ops.png" width="220" alt="Seally Ops"></p>
 <p align="center"><b>Seally Soldier</b> (public) &nbsp;·&nbsp; <b>Seally Ops</b> (private)</p>
 
